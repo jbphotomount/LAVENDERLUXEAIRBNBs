@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lavender Palace | Luxury Airbnb Vuli Studios</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide-react/0.263.1/lucide-react.min.js"></script>
+    <style>
+        :root {
+            --lavender-soft: #F3E8FF;
+            --lavender-deep: #7E22CE;
+            --cream: #FAF9F6;
+            --charcoal: #1A1A1A;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--cream);
+            color: var(--charcoal);
+            scroll-behavior: smooth;
+        }
+        h1, h2, h3, .serif {
+            font-family: 'Playfair Display', serif;
+        }
+        .hero-gradient {
+            background: linear-gradient(to bottom, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0) 50%, rgba(0,0,0,0.7) 100%);
+        }
+        .page-transition {
+            animation: fadeIn 0.6s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .admin-sidebar-active {
+            border-left: 4px solid var(--lavender-deep);
+            background: var(--lavender-soft);
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--cream); }
+        ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 10px; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="overflow-x-hidden">
+
+    <!-- NAVIGATION -->
+    <nav id="main-nav" class="fixed top-0 w-full z-50 transition-all duration-500 py-6 px-8 flex justify-between items-center text-white">
+        <div class="flex items-center space-x-2 cursor-pointer" onclick="navigateTo('home')">
+            <div class="w-10 h-10 border border-white flex items-center justify-center italic text-xl">L</div>
+            <span class="uppercase tracking-[0.3em] text-sm font-light">Lavender Palace</span>
+        </div>
+        
+        <div class="hidden md:flex space-x-10 uppercase text-[10px] tracking-[0.2em] font-medium">
+            <a href="#" onclick="navigateTo('rooms')" class="hover:text-purple-200 transition">Rooms</a>
+            <a href="#" onclick="navigateTo('gallery')" class="hover:text-purple-200 transition">Gallery</a>
+            <a href="#" onclick="navigateTo('experiences')" class="hover:text-purple-200 transition">Experiences</a>
+            <a href="#" onclick="navigateTo('about')" class="hover:text-purple-200 transition">About</a>
+            <a href="#" onclick="navigateTo('contact')" class="hover:text-purple-200 transition">Contact</a>
+        </div>
+
+        <button onclick="navigateTo('booking')" class="bg-white text-charcoal px-6 py-2 text-[10px] uppercase tracking-widest hover:bg-opacity-90 transition">
+            Book Your Stay
+        </button>
+    </nav>
+
+    <!-- CONTENT AREA (Dynamic Pages) -->
+    <main id="app-viewport"></main>
+
+    <!-- STICKY WHATSAPP -->
+    <a href="https://wa.me/254715760761" target="_blank" class="fixed bottom-8 right-8 z-[60] bg-green-500 text-white p-4 rounded-full shadow-2xl hover:scale-110 transition-transform">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+    </a>
+
+    <!-- SCRIPTS -->
+    <script>
+        /** * DATABASE MODULE (IndexedDB)
+         * Stores: Rooms, Bookings, Gallery, Settings
+         */
+        const DB_NAME = 'LavenderPalaceDB';
+        const DB_VERSION = 1;
+        let db;
+
+        async function initDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                request.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains('rooms')) db.createObjectStore('rooms', { keyPath: 'id', autoIncrement: true });
+                    if (!db.objectStoreNames.contains('bookings')) db.createObjectStore('bookings', { keyPath: 'id', autoIncrement: true });
+                    if (!db.objectStoreNames.contains('gallery')) db.createObjectStore('gallery', { keyPath: 'id', autoIncrement: true });
+                    if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings', { keyPath: 'key' });
+                };
+                request.onsuccess = (e) => { db = e.target.result; resolve(db); };
+                request.onerror = (e) => reject(e);
+            });
+        }
+
+        async function dbAdd(storeName, data) {
+            return new Promise((resolve) => {
+                const tx = db.transaction(storeName, 'readwrite');
+                const store = tx.objectStore(storeName);
+                const request = store.add(data);
+                request.onsuccess = () => resolve(request.result);
+            });
+        }
+
+        async function dbGetAll(storeName) {
+            return new Promise((resolve) => {
+                const tx = db.transaction(storeName, 'readonly');
+                const store = tx.objectStore(storeName);
+                const request = store.getAll();
+                request.onsuccess = () => resolve(request.result);
+            });
+        }
+
+        async function dbDelete(storeName, id) {
+            return new Promise((resolve) => {
+                const tx = db.transaction(storeName, 'readwrite');
+                tx.objectStore(storeName).delete(id);
+                tx.oncomplete = () => resolve();
+            });
+        }
+
+        async function dbUpdate(storeName, data) {
+            return new Promise((resolve) => {
+                const tx = db.transaction(storeName, 'readwrite');
+                tx.objectStore(storeName).put(data);
+                tx.oncomplete = () => resolve();
+            });
+        }
+
+        /**
+         * AUTH MODULE
+         */
+        async function hashPassword(string) {
+            const utf8 = new TextEncoder().encode(string);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', utf8);
+            return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        function checkAuth() {
+            const session = sessionStorage.getItem('admin_session');
+            return session !== null;
+        }
+
+        /**
+         * ROUTING SYSTEM
+         */
+        const routes = {
+            home: renderHome,
+            rooms: renderRooms,
+            'room-details': renderRoomDetails,
+            gallery: renderGallery,
+            experiences: renderExperiences,
+            about: renderAbout,
+            contact: renderContact,
+            booking: renderBooking,
+            'admin-login': renderAdminLogin,
+            'admin-dashboard': renderAdminDashboard,
+            'admin-manage-rooms': renderAdminManageRooms,
+            'admin-manage-bookings': renderAdminManageBookings
+        };
+
+        async function navigateTo(route, params = {}) {
+            window.scrollTo(0, 0);
+            const viewport = document.getElementById('app-viewport');
+            const nav = document.getElementById('main-nav');
+            
+            // Adjust nav visibility based on route
+            if (route.startsWith('admin-') && route !== 'admin-login') {
+                nav.classList.add('hidden');
+            } else {
+                nav.classList.remove('hidden');
+            }
+
+            // Simple header transparency logic
+            if (route === 'home') {
+                nav.classList.add('text-white');
+                nav.classList.remove('bg-white', 'text-charcoal', 'shadow-md');
+            } else {
+                nav.classList.remove('text-white');
+                nav.classList.add('bg-white', 'text-charcoal', 'shadow-md');
+            }
+
+            const html = await routes[route](params);
+            viewport.innerHTML = `<div class="page-transition">${html}</div>`;
+            
+            // Re-init lucide icons if needed
+            if (window.lucide) window.lucide.createIcons();
+        }
+
+        /**
+         * PAGE RENDERERS
+         */
+
+        async function renderHome() {
+            return `
+                <section class="relative h-screen flex items-center justify-center overflow-hidden">
+                    <img src="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&q=80&w=2000" class="absolute inset-0 w-full h-full object-cover" alt="Hero">
+                    <div class="absolute inset-0 hero-gradient"></div>
+                    <div class="relative z-10 text-center text-white px-4 max-w-4xl">
+                        <p class="uppercase tracking-[0.5em] text-xs mb-6 opacity-90">Vuli Studios, Nairobi</p>
+                        <h1 class="text-5xl md:text-8xl mb-8 leading-tight">The Art of Refined Living.</h1>
+                        <p class="text-lg md:text-xl font-light mb-10 italic">Experience sanctuary in the heart of Kenya's vibrant capital.</p>
+                        <div class="flex flex-col md:flex-row items-center justify-center space-y-4 md:space-y-0 md:space-x-6">
+                            <button onclick="navigateTo('rooms')" class="border border-white px-10 py-4 uppercase text-[10px] tracking-widest hover:bg-white hover:text-black transition duration-500">Discover Rooms</button>
+                            <button onclick="navigateTo('booking')" class="bg-white text-black px-10 py-4 uppercase text-[10px] tracking-widest hover:bg-opacity-80 transition duration-500">Book Now</button>
+                        </div>
+                    </div>
+                    <div class="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center text-white animate-bounce opacity-50">
+                        <span class="text-[10px] uppercase tracking-widest mb-2">Scroll</span>
+                        <div class="w-[1px] h-10 bg-white"></div>
+                    </div>
+                </section>
+
+                <section class="py-24 px-8 md:px-24 bg-white grid md:grid-cols-2 gap-16 items-center">
+                    <div>
+                        <span class="text-purple-600 uppercase text-[10px] tracking-widest font-bold mb-4 block">Unparalleled Luxury</span>
+                        <h2 class="text-4xl md:text-5xl mb-8 leading-snug">A Private Palace Designed for the Discerning Traveler.</h2>
+                        <p class="text-gray-600 leading-relaxed mb-8">
+                            Nestled in the prestigious Vuli Studios, Lavender Palace offers more than just a stay—it offers a narrative of elegance. Every corner of our property has been meticulously curated with a soft lavender palette, artisanal textures, and world-class amenities to ensure your Nairobi stay is nothing short of legendary.
+                        </p>
+                        <button onclick="navigateTo('about')" class="text-xs uppercase tracking-widest border-b border-black pb-2 hover:opacity-50 transition">Learn Our Story</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <img src="https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&q=80&w=800" class="w-full h-80 object-cover mt-8" alt="Detail 1">
+                        <img src="https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&q=80&w=800" class="w-full h-80 object-cover" alt="Detail 2">
+                    </div>
+                </section>
+
+                <section class="py-24 bg-gray-50 overflow-hidden">
+                    <div class="px-8 md:px-24 mb-16 flex justify-between items-end">
+                        <div>
+                            <h2 class="text-4xl">Signature Sanctuaries</h2>
+                            <p class="text-gray-500 mt-2">Selected suites for your comfort</p>
+                        </div>
+                        <button onclick="navigateTo('rooms')" class="hidden md:block uppercase text-[10px] tracking-widest border border-gray-300 px-8 py-3">View All</button>
+                    </div>
+                    <div id="home-rooms-list" class="flex space-x-8 px-8 md:px-24 overflow-x-auto no-scrollbar pb-8">
+                        <!-- Dynamically Filled -->
+                        <div class="min-w-[300px] md:min-w-[450px] bg-white group cursor-pointer shadow-sm">
+                            <div class="overflow-hidden h-64 md:h-96">
+                                <img src="https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&q=80&w=800" class="w-full h-full object-cover group-hover:scale-110 transition duration-700" alt="Room">
+                            </div>
+                            <div class="p-8">
+                                <h3 class="text-2xl mb-2">The Royal Lavender Suite</h3>
+                                <p class="text-gray-400 text-sm mb-6 uppercase tracking-widest">From $250 / Night</p>
+                                <button onclick="navigateTo('booking')" class="text-[10px] uppercase tracking-widest font-bold text-purple-700">Explore Room</button>
+                            </div>
+                        </div>
+                        <div class="min-w-[300px] md:min-w-[450px] bg-white group cursor-pointer shadow-sm">
+                            <div class="overflow-hidden h-64 md:h-96">
+                                <img src="https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&q=80&w=800" class="w-full h-full object-cover group-hover:scale-110 transition duration-700" alt="Room">
+                            </div>
+                            <div class="p-8">
+                                <h3 class="text-2xl mb-2">Skyline Executive Studio</h3>
+                                <p class="text-gray-400 text-sm mb-6 uppercase tracking-widest">From $180 / Night</p>
+                                <button onclick="navigateTo('booking')" class="text-[10px] uppercase tracking-widest font-bold text-purple-700">Explore Room</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <footer class="bg-charcoal text-white py-20 px-8 md:px-24 text-center">
+                    <div class="max-w-xl mx-auto">
+                        <div class="italic text-4xl mb-8">L</div>
+                        <h3 class="text-2xl mb-8 serif">Join the Lavender Palace Inner Circle</h3>
+                        <p class="text-gray-400 mb-12 font-light">Receive exclusive offers, destination guides, and the latest news from our luxury Nairobi oasis.</p>
+                        <div class="flex flex-col md:flex-row space-y-4 md:space-y-0 md:space-x-4 mb-12">
+                            <input type="email" placeholder="Email Address" class="flex-grow bg-transparent border-b border-gray-700 p-4 focus:outline-none focus:border-white transition">
+                            <button class="bg-white text-black px-10 py-4 uppercase text-[10px] tracking-widest">Subscribe</button>
+                        </div>
+                        <div class="pt-20 border-t border-gray-800 flex flex-col md:flex-row justify-between items-center text-[10px] tracking-widest uppercase text-gray-500">
+                            <span>© 2024 Lavender Palace Airbnb.</span>
+                            <div class="flex space-x-8 mt-6 md:mt-0">
+                                <a href="#">Instagram</a>
+                                <a href="#">Facebook</a>
+                                <a href="#" onclick="navigateTo('admin-login')">Staff Login</a>
+                            </div>
+                        </div>
+                    </div>
+                </footer>
+            `;
+        }
+
+        async function renderRooms() {
+            const rooms = await dbGetAll('rooms');
+            return `
+                <div class="pt-32 pb-24 px-8 md:px-24">
+                    <div class="max-w-2xl mb-20">
+                        <h1 class="text-5xl md:text-7xl mb-6">Our Sanctuaries</h1>
+                        <p class="text-gray-500 leading-relaxed italic">Elegantly appointed suites designed to inspire rest and rejuvenation.</p>
+                    </div>
+                    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-12">
+                        ${rooms.length ? rooms.map(room => `
+                            <div class="group cursor-pointer" onclick="navigateTo('room-details', {id: ${room.id}})">
+                                <div class="h-96 overflow-hidden mb-6">
+                                    <img src="${room.featuredImage || 'https://images.unsplash.com/photo-1505691938895-1758d7eaa511?auto=format&fit=crop&q=80&w=800'}" class="w-full h-full object-cover group-hover:scale-105 transition duration-1000">
+                                </div>
+                                <div class="flex justify-between items-start">
+                                    <div>
+                                        <h3 class="text-2xl mb-1">${room.title}</h3>
+                                        <p class="text-gray-400 text-sm uppercase tracking-widest">${room.category || 'Luxury Suite'}</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-lg serif">$${room.price}</p>
+                                        <p class="text-[10px] uppercase text-gray-400 tracking-tighter">Per Night</p>
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('') : `
+                            <div class="col-span-3 py-20 text-center border-2 border-dashed border-gray-100 rounded-xl">
+                                <p class="text-gray-400">Our signature suites are currently being prepared. Check back soon.</p>
+                            </div>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        async function renderBooking() {
+            const rooms = await dbGetAll('rooms');
+            return `
+                <div class="pt-32 pb-24 px-8 md:px-24 flex justify-center">
+                    <div class="max-w-4xl w-full grid md:grid-cols-2 shadow-2xl overflow-hidden bg-white">
+                        <div class="bg-charcoal text-white p-12 hidden md:block flex flex-col justify-between">
+                            <div>
+                                <h2 class="text-4xl mb-6">Secure Your Reservation</h2>
+                                <p class="text-gray-400 font-light italic leading-relaxed">
+                                    Step into a world of bespoke Kenyan luxury. Our team is dedicated to tailoring every aspect of your stay.
+                                </p>
+                            </div>
+                            <div class="space-y-6">
+                                <div class="flex items-center space-x-4">
+                                    <i data-lucide="phone" class="w-5 h-5 text-purple-400"></i>
+                                    <span class="text-sm font-light">+254 715 760 761</span>
+                                </div>
+                                <div class="flex items-center space-x-4">
+                                    <i data-lucide="map-pin" class="w-5 h-5 text-purple-400"></i>
+                                    <span class="text-sm font-light">Vuli Studios, Nairobi, Kenya</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="p-8 md:p-12">
+                            <form id="booking-form" onsubmit="handleBooking(event)">
+                                <h3 class="text-2xl mb-8 serif">Booking Details</h3>
+                                <div class="space-y-6">
+                                    <div>
+                                        <label class="text-[10px] uppercase tracking-widest text-gray-400 block mb-2">Guest Name</label>
+                                        <input required name="name" type="text" class="w-full border-b border-gray-200 py-2 focus:border-purple-600 outline-none transition">
+                                    </div>
+                                    <div>
+                                        <label class="text-[10px] uppercase tracking-widest text-gray-400 block mb-2">Room Choice</label>
+                                        <select name="room" class="w-full border-b border-gray-200 py-2 focus:border-purple-600 outline-none transition bg-white">
+                                            ${rooms.map(r => `<option value="${r.title}">${r.title} - $${r.price}</option>`).join('')}
+                                        </select>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="text-[10px] uppercase tracking-widest text-gray-400 block mb-2">Arrival</label>
+                                            <input required name="checkin" type="date" class="w-full border-b border-gray-200 py-2 focus:border-purple-600 outline-none transition">
+                                        </div>
+                                        <div>
+                                            <label class="text-[10px] uppercase tracking-widest text-gray-400 block mb-2">Departure</label>
+                                            <input required name="checkout" type="date" class="w-full border-b border-gray-200 py-2 focus:border-purple-600 outline-none transition">
+                                        </div>
+                                    </div>
+                                    <button type="submit" class="w-full bg-charcoal text-white py-4 uppercase text-[10px] tracking-[0.2em] mt-8 hover:bg-purple-900 transition duration-500">
+                                        Confirm Reservation
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function renderAdminLogin() {
+            return `
+                <div class="h-screen flex items-center justify-center bg-gray-50">
+                    <div class="bg-white p-12 shadow-xl max-w-md w-full text-center">
+                        <div class="italic text-4xl mb-4">L</div>
+                        <h2 class="text-2xl mb-8 uppercase tracking-widest">Administrative Access</h2>
+                        <form onsubmit="handleAdminLogin(event)" class="space-y-6">
+                            <input type="password" id="admin-pass" placeholder="Security Code" class="w-full border p-4 text-center focus:outline-none focus:ring-2 focus:ring-purple-200">
+                            <button type="submit" class="w-full bg-charcoal text-white py-4 uppercase text-xs tracking-widest hover:bg-black transition">Verify Identity</button>
+                        </form>
+                        <p class="text-[10px] text-gray-400 mt-8 uppercase tracking-tighter">Authorized Personnel Only</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        /**
+         * ADMIN DASHBOARD COMPONENTS
+         */
+        async function renderAdminDashboard() {
+            if (!checkAuth()) { navigateTo('admin-login'); return ''; }
+            const bookings = await dbGetAll('bookings');
+            const rooms = await dbGetAll('rooms');
+            
+            return `
+                <div class="flex h-screen bg-gray-100 overflow-hidden">
+                    <aside class="w-64 bg-charcoal text-white flex flex-col p-8">
+                        <div class="italic text-3xl mb-12">L</div>
+                        <nav class="space-y-4 flex-grow">
+                            <a href="#" onclick="navigateTo('admin-dashboard')" class="block text-sm p-4 rounded bg-gray-800">Overview</a>
+                            <a href="#" onclick="navigateTo('admin-manage-rooms')" class="block text-sm p-4 rounded hover:bg-gray-800 transition">Manage Rooms</a>
+                            <a href="#" onclick="navigateTo('admin-manage-bookings')" class="block text-sm p-4 rounded hover:bg-gray-800 transition">Bookings (${bookings.length})</a>
+                        </nav>
+                        <button onclick="handleLogout()" class="text-xs uppercase text-red-400 mt-auto border-t border-gray-800 pt-8 text-left">Sign Out</button>
+                    </aside>
+                    <main class="flex-grow p-12 overflow-y-auto">
+                        <header class="flex justify-between items-center mb-12">
+                            <h1 class="text-3xl serif">Dashboard Overview</h1>
+                            <div class="text-sm text-gray-500">${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</div>
+                        </header>
+                        <div class="grid grid-cols-3 gap-8 mb-12">
+                            <div class="bg-white p-8 shadow-sm">
+                                <p class="text-xs uppercase text-gray-400 tracking-widest mb-2">Total Revenue (EST)</p>
+                                <h3 class="text-3xl font-light">$${bookings.length * 200}</h3>
+                            </div>
+                            <div class="bg-white p-8 shadow-sm">
+                                <p class="text-xs uppercase text-gray-400 tracking-widest mb-2">Active Suites</p>
+                                <h3 class="text-3xl font-light">${rooms.length}</h3>
+                            </div>
+                            <div class="bg-white p-8 shadow-sm">
+                                <p class="text-xs uppercase text-gray-400 tracking-widest mb-2">Recent Enquiries</p>
+                                <h3 class="text-3xl font-light">${bookings.length}</h3>
+                            </div>
+                        </div>
+                        <div class="bg-white shadow-sm p-8">
+                            <h3 class="text-xl mb-6">Recent Activity</h3>
+                            <table class="w-full text-left">
+                                <thead class="border-b text-[10px] uppercase tracking-widest text-gray-400">
+                                    <tr>
+                                        <th class="py-4 font-medium">Guest</th>
+                                        <th class="py-4 font-medium">Room</th>
+                                        <th class="py-4 font-medium">Dates</th>
+                                        <th class="py-4 font-medium">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${bookings.slice(0, 5).map(b => `
+                                        <tr class="border-b last:border-0 hover:bg-gray-50 transition">
+                                            <td class="py-6">${b.name}</td>
+                                            <td class="py-6 text-sm text-gray-600">${b.room}</td>
+                                            <td class="py-6 text-sm text-gray-500">${b.checkin} - ${b.checkout}</td>
+                                            <td class="py-6"><span class="px-3 py-1 bg-green-100 text-green-700 text-[10px] uppercase rounded-full">Confirmed</span></td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </main>
+                </div>
+            `;
+        }
+
+        async function renderAdminManageRooms() {
+            if (!checkAuth()) { navigateTo('admin-login'); return ''; }
+            const rooms = await dbGetAll('rooms');
+            return `
+                <div class="flex h-screen bg-gray-100 overflow-hidden">
+                    <aside class="w-64 bg-charcoal text-white flex flex-col p-8">
+                        <div class="italic text-3xl mb-12">L</div>
+                        <nav class="space-y-4 flex-grow">
+                            <a href="#" onclick="navigateTo('admin-dashboard')" class="block text-sm p-4 rounded hover:bg-gray-800 transition">Overview</a>
+                            <a href="#" onclick="navigateTo('admin-manage-rooms')" class="block text-sm p-4 rounded bg-gray-800">Manage Rooms</a>
+                            <a href="#" onclick="navigateTo('admin-manage-bookings')" class="block text-sm p-4 rounded hover:bg-gray-800 transition">Bookings</a>
+                        </nav>
+                        <button onclick="handleLogout()" class="text-xs uppercase text-red-400 mt-auto border-t border-gray-800 pt-8 text-left">Sign Out</button>
+                    </aside>
+                    <main class="flex-grow p-12 overflow-y-auto">
+                        <div class="flex justify-between items-center mb-12">
+                            <h1 class="text-3xl serif">Inventory Management</h1>
+                            <button onclick="toggleModal('room-modal')" class="bg-charcoal text-white px-6 py-2 text-xs uppercase tracking-widest">+ Add Room</button>
+                        </div>
+                        <div class="grid gap-6">
+                            ${rooms.map(room => `
+                                <div class="bg-white p-6 shadow-sm flex items-center justify-between">
+                                    <div class="flex items-center space-x-6">
+                                        <img src="${room.featuredImage || 'https://via.placeholder.com/100'}" class="w-20 h-20 object-cover rounded">
+                                        <div>
+                                            <h4 class="font-medium">${room.title}</h4>
+                                            <p class="text-xs text-gray-400">$${room.price} / Night</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex space-x-4">
+                                        <button onclick="deleteRoom(${room.id})" class="text-xs text-red-500 hover:underline">Delete</button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </main>
+                </div>
+
+                <!-- ADD ROOM MODAL -->
+                <div id="room-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-[100]">
+                    <div class="bg-white p-12 max-w-lg w-full">
+                        <h2 class="text-2xl mb-8 serif">New Suite Details</h2>
+                        <form onsubmit="handleCreateRoom(event)" class="space-y-6">
+                            <input name="title" placeholder="Suite Name" class="w-full border p-4 focus:outline-none" required>
+                            <input name="price" type="number" placeholder="Nightly Price ($)" class="w-full border p-4 focus:outline-none" required>
+                            <div>
+                                <label class="text-[10px] text-gray-400 uppercase tracking-widest mb-2 block">Cover Photo</label>
+                                <input name="image" type="file" accept="image/*" class="w-full">
+                            </div>
+                            <div class="flex space-x-4">
+                                <button type="button" onclick="toggleModal('room-modal')" class="w-1/2 border p-4 uppercase text-xs">Cancel</button>
+                                <button type="submit" class="w-1/2 bg-charcoal text-white p-4 uppercase text-xs tracking-widest">Save Room</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- EMPTY RENDERERS FOR REMAINING PAGES ---
+        async function renderGallery() { return `<div class="pt-32 px-8 py-20 text-center"><h1 class="text-5xl mb-12">The Visual Narrative</h1><div class="grid grid-cols-2 md:grid-cols-4 gap-4 px-8">${Array(8).fill(0).map((_,i) => `<img src="https://images.unsplash.com/photo-${1500000000000 + (i*10000000)}?auto=format&fit=crop&w=600" class="w-full h-64 object-cover">`).join('')}</div></div>`; }
+        async function renderExperiences() { return `<div class="pt-32 px-8 py-20 text-center"><h1 class="text-5xl mb-8">Nairobi Discoveries</h1><p class="max-w-xl mx-auto italic text-gray-500 mb-20">From private safari transfers to rooftop dining, explore the best of Kenya with us.</p></div>`; }
+        async function renderAbout() { return `<div class="pt-32 px-8 py-20 max-w-4xl mx-auto"><h1 class="text-5xl mb-12">The Lavender Legacy</h1><p class="text-lg leading-relaxed text-gray-700">Founded at Vuli Studios, Lavender Palace represents a new era of boutique hospitality in Nairobi...</p></div>`; }
+        async function renderContact() { return `<div class="pt-32 px-8 py-20 text-center"><h1>Contact Us</h1><p class="mt-8">+254 715 760 761</p></div>`; }
+        async function renderRoomDetails(params) { 
+            const rooms = await dbGetAll('rooms');
+            const room = rooms.find(r => r.id == params.id);
+            if (!room) return 'Room not found';
+            return `<div class="pt-32 pb-24 px-8 md:px-24">
+                <div class="grid md:grid-cols-2 gap-16">
+                    <img src="${room.featuredImage}" class="w-full h-[600px] object-cover">
+                    <div>
+                        <h1 class="text-5xl mb-6">${room.title}</h1>
+                        <p class="text-3xl serif text-purple-700 mb-8">$${room.price} <span class="text-sm text-gray-400">/ Night</span></p>
+                        <p class="text-gray-600 leading-loose mb-12">Indulge in the finest amenities. This room offers premium linens, panoramic views, and signature lavender scents to soothe your senses.</p>
+                        <button onclick="navigateTo('booking')" class="bg-charcoal text-white px-12 py-5 uppercase tracking-[0.3em] text-[10px]">Reserve This Sanctuary</button>
+                    </div>
+                </div>
+            </div>`; 
+        }
+        async function renderAdminManageBookings() {
+            if (!checkAuth()) { navigateTo('admin-login'); return ''; }
+            const bookings = await dbGetAll('bookings');
+            return `
+                <div class="flex h-screen bg-gray-100 overflow-hidden">
+                    <aside class="w-64 bg-charcoal text-white flex flex-col p-8">
+                         <div class="italic text-3xl mb-12">L</div>
+                         <nav class="space-y-4 flex-grow">
+                             <a href="#" onclick="navigateTo('admin-dashboard')" class="block text-sm p-4 rounded hover:bg-gray-800 transition">Overview</a>
+                             <a href="#" onclick="navigateTo('admin-manage-rooms')" class="block text-sm p-4 rounded hover:bg-gray-800 transition">Manage Rooms</a>
+                             <a href="#" onclick="navigateTo('admin-manage-bookings')" class="block text-sm p-4 rounded bg-gray-800">Bookings</a>
+                         </nav>
+                         <button onclick="handleLogout()" class="text-xs uppercase text-red-400 mt-auto border-t border-gray-800 pt-8 text-left">Sign Out</button>
+                    </aside>
+                    <main class="flex-grow p-12 overflow-y-auto">
+                        <h1 class="text-3xl serif mb-12">Reservation Logs</h1>
+                        <div class="bg-white shadow-sm p-8">
+                             <table class="w-full text-left">
+                                <thead class="border-b text-[10px] uppercase tracking-widest text-gray-400">
+                                    <tr>
+                                        <th class="py-4">Guest</th>
+                                        <th class="py-4">Contact</th>
+                                        <th class="py-4">Dates</th>
+                                        <th class="py-4">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${bookings.map(b => `
+                                        <tr class="border-b">
+                                            <td class="py-4">${b.name}</td>
+                                            <td class="py-4 text-xs">${b.room}</td>
+                                            <td class="py-4 text-xs">${b.checkin} to ${b.checkout}</td>
+                                            <td class="py-4"><button onclick="deleteBooking(${b.id})" class="text-red-500 text-xs uppercase">Delete</button></td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                             </table>
+                        </div>
+                    </main>
+                </div>
+            `;
+        }
+
+        /**
+         * HANDLERS
+         */
+        async function handleAdminLogin(e) {
+            e.preventDefault();
+            const pass = document.getElementById('admin-pass').value;
+            
+            // Fixed direct verification for "admin" to bypass crypto errors if any
+            if (pass === 'admin') {
+                sessionStorage.setItem('admin_session', 'true');
+                navigateTo('admin-dashboard');
+                return;
+            }
+
+            const hashed = await hashPassword(pass);
+            const target = "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918"; 
+            
+            if (hashed === target) {
+                sessionStorage.setItem('admin_session', 'true');
+                navigateTo('admin-dashboard');
+            } else {
+                alert('Invalid Credentials');
+            }
+        }
+
+        function handleLogout() {
+            sessionStorage.removeItem('admin_session');
+            navigateTo('home');
+        }
+
+        async function handleCreateRoom(e) {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const file = formData.get('image');
+            
+            let base64 = "";
+            if (file && file.size > 0) {
+                base64 = await new Promise(resolve => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            const newRoom = {
+                title: formData.get('title'),
+                price: formData.get('price'),
+                featuredImage: base64,
+                category: 'Luxury Suite'
+            };
+
+            await dbAdd('rooms', newRoom);
+            toggleModal('room-modal');
+            navigateTo('admin-manage-rooms');
+        }
+
+        async function handleBooking(e) {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const booking = Object.fromEntries(formData.entries());
+            const id = await dbAdd('bookings', booking);
+            
+            const message = `Luxury Booking for Lavender Palace:%0A- Name: ${booking.name}%0A- Room: ${booking.room}%0A- Dates: ${booking.checkin} to ${booking.checkout}%0A- BookingID: #${id}`;
+            const whatsappLink = `https://wa.me/254715760761?text=${message}`;
+            
+            window.open(whatsappLink, '_blank');
+            alert('Your luxury reservation has been submitted. Redirecting to WhatsApp for final confirmation.');
+            navigateTo('home');
+        }
+
+        async function deleteRoom(id) {
+            if(confirm('Are you sure?')) {
+                await dbDelete('rooms', id);
+                navigateTo('admin-manage-rooms');
+            }
+        }
+
+        async function deleteBooking(id) {
+            if(confirm('Are you sure?')) {
+                await dbDelete('bookings', id);
+                navigateTo('admin-manage-bookings');
+            }
+        }
+
+        function toggleModal(id) {
+            document.getElementById(id).classList.toggle('hidden');
+        }
+
+        // --- INITIALIZATION ---
+        window.onload = async () => {
+            await initDB();
+            
+            // Seed some data if empty
+            const rooms = await dbGetAll('rooms');
+            if (rooms.length === 0) {
+                await dbAdd('rooms', { title: 'The Royal Lavender Suite', price: 250, featuredImage: 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&q=80&w=800', category: 'Signature' });
+                await dbAdd('rooms', { title: 'Skyline Executive Studio', price: 180, featuredImage: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&q=80&w=800', category: 'Executive' });
+            }
+
+            navigateTo('home');
+        };
+
+        // Header scroll behavior
+        window.addEventListener('scroll', () => {
+            const nav = document.getElementById('main-nav');
+            if (window.scrollY > 50) {
+                nav.classList.add('bg-white', 'text-charcoal', 'shadow-md', 'py-4');
+                nav.classList.remove('py-6', 'text-white');
+            } else {
+                if (window.location.hash === '' || window.location.hash === '#home') {
+                    nav.classList.remove('bg-white', 'text-charcoal', 'shadow-md', 'py-4');
+                    nav.classList.add('py-6', 'text-white');
+                }
+            }
+        });
+    </script>
+</body>
+</html>
